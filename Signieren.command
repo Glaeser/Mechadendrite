@@ -46,7 +46,7 @@ id=$(openssl x509 -in "$tmp/cert.pem" -noout -fingerprint -sha1 | cut -d= -f2 | 
 [[ ${#id} == 40 ]] || fail "Ungültiger Fingerabdruck."
 print "Signaturidentität $id"
 mkdir "$tmp/project"
-cp -R Sources Info.plist build.sh "$tmp/project/"
+cp -R Sources Info.plist AppIcon.icns build.sh "$tmp/project/"
 SIGN_IDENTITY="$id" /bin/zsh "$tmp/project/build.sh" || fail "Signierter Build fehlgeschlagen. Die bisherige App bleibt erhalten. Bei Zertifikatsfehlern in der Schlüsselbundverwaltung nur die Richtlinie Code-Signatur für Mechadendrite Local Signing prüfen."
 app="$tmp/project/Mechadendrite.app"
 probe="$tmp/Probe.app"
@@ -74,5 +74,6 @@ if ! ditto --noextattr "$app" Mechadendrite.app || ! codesign --verify -R="$req"
     if [[ -n ${backup:-} ]]; then mv "$backup" Mechadendrite.app; fi
     fail "Installation fehlgeschlagen."
 fi
+if [[ -n ${backup:-} && -d "$backup" ]]; then mv "$backup" "$tmp/previous.app"; fi
 print "Fertig. Bitte für künftige Builds wieder Signieren.command verwenden. Die erste Freigabe kann erneut nötig sein."
 open "$PWD/Mechadendrite.app"

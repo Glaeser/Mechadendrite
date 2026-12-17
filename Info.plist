@@ -1,4 +1,5 @@
 <plist version="1.0"><dict>
+<key>CFBundleIconFile</key><string>AppIcon.icns</string>
 <key>CFBundleExecutable</key><string>Mechadendrite</string>
 <key>CFBundleIdentifier</key><string>de.basti.mechadendrite</string>
 <key>CFBundlePackageType</key><string>APPL</string>
