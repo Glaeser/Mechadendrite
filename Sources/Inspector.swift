@@ -27,6 +27,7 @@ private let receive: Frame = { device, data, count, _, _ in
 
 final class Inspector: ObservableObject {
     static let shared = Inspector()
+    let login = Login()
     @Published var mouse = true
     @Published var settings = Settings.load()
     @Published var counts = [UInt:Int]()
@@ -53,6 +54,7 @@ final class Inspector: ObservableObject {
         }
         enabled = active
         engine.enabled = active
+        UserDefaults.standard.set(active,forKey:"clicks.enabled")
     }
     var status = "Keine Sensoren verfügbar"
     private var retained: CFArray?
@@ -82,6 +84,11 @@ final class Inspector: ObservableObject {
             let label = pad ? "Trackpad" : mouse ? "Magic Mouse" : "Extern (nativ)"
             devices.append((UInt(bitPattern:p), "\(label) · Sensor \(i+1)" + (result == 0 ? "" : " Fehler \(result)")))
         }
-        if !roles.isEmpty { status = "Kontakte live" }
+        if !roles.isEmpty {
+            status = "Kontakte live"
+            if !CommandLine.arguments.contains("--check") && UserDefaults.standard.bool(forKey:"clicks.enabled") {
+                toggle(true)
+            }
+        }
     }
 }

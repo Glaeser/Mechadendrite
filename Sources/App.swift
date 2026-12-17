@@ -34,8 +34,12 @@ struct Settings: Codable, Equatable {
     }
 }
 struct Mechadendrite: App {
+    @ObservedObject private var model = Inspector.shared
     var body: some Scene {
         Window("Mechadendrite", id:"main") { Editor() }.windowResizability(.contentSize)
+        MenuBarExtra("Mechadendrite",systemImage:model.enabled ? "hand.tap.fill" : "hand.tap") {
+            CommandsMenu(model:model)
+        }
     }
 }
 struct Editor: View {
@@ -44,8 +48,14 @@ struct Editor: View {
     @ObservedObject private var inspector = Inspector.shared
     var body: some View {
         let profile = mouse ? $inspector.settings.mouse : $inspector.settings.pad
-        VStack(alignment:.leading,spacing:18) {
-            Label("Mechadendrite",systemImage:"hand.tap.fill").font(.title.bold()).foregroundStyle(.teal)
+        VStack(alignment:.leading,spacing:13) {
+            HStack {
+                Label("Mechadendrite",systemImage:"hand.tap.fill").font(.title2.bold()).foregroundStyle(.teal)
+                Spacer()
+                Text(inspector.enabled ? "Aktiv" : "Pausiert").font(.headline)
+                    .foregroundStyle(inspector.enabled ? Color.teal : Color.orange)
+                Text("0.3.0").font(.caption).foregroundStyle(.secondary)
+            }
             Picker("Profil", selection:$inspector.mouse) {
                 Text("Magic Mouse").tag(true)
                 Text("Internes Trackpad").tag(false)
@@ -59,9 +69,14 @@ struct Editor: View {
                         menu(profile.click[i])
                     }
                 }
+            }.padding(14).frame(maxWidth:.infinity).background(.quaternary.opacity(0.45),in:RoundedRectangle(cornerRadius:12))
+            HStack {
+                Text(inspector.status).bold()
+                Spacer()
+                Button("Profil zurücksetzen") {
+                    profile.wrappedValue = Profile(tap:[.native,.native,.native], click:[.native,.native,.native])
+                }.controlSize(.small)
             }
-            Divider()
-            Text(inspector.status).bold()
             ForEach(inspector.devices,id: \.key) { d in
                 HStack {
                     Text(d.label)
@@ -69,7 +84,7 @@ struct Editor: View {
                     Text("\(inspector.counts[d.key, default:0]) Kontakte").monospacedDigit()
                 }
             }
-            Text("0.2.3 · " + inspector.diagnostic).font(.callout).foregroundStyle(.secondary)
+            Text(inspector.diagnostic).font(.callout).foregroundStyle(.secondary)
             TestSurface().frame(height:64)
             Toggle("Klickbelegung aktiv", isOn:Binding(get:{inspector.enabled},set:inspector.toggle))
                 .toggleStyle(.switch).disabled(inspector.roles.isEmpty)
@@ -79,10 +94,12 @@ struct Editor: View {
                     NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
                 }
             }
-            Button("Profil auf macOS zurücksetzen") {
-                profile.wrappedValue = Profile(tap:[.native,.native,.native], click:[.native,.native,.native])
-            }
+            LoginControl(login:inspector.login)
+            Text("Fenster schließen · Die App bleibt über die Menüleiste erreichbar.").font(.caption).foregroundStyle(.secondary)
         }.padding(26).frame(width:530).tint(.teal)
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
+            inspector.login.refresh()
+        }
         .onChange(of:settings) { _, value in
             inspector.sync()
             if let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data,forKey:"profiles.v2") }
