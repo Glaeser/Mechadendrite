@@ -33,7 +33,29 @@ struct Settings: Codable, Equatable {
         Mechadendrite.main()
     }
 }
+@MainActor
+final class DockPolicy: NSObject, NSApplicationDelegate {
+    static func apply(_ visible: Bool) {
+        let window = NSApp.keyWindow
+        let policy: NSApplication.ActivationPolicy = visible ? .regular : .accessory
+        guard NSApp.activationPolicy() == policy || NSApp.setActivationPolicy(policy) else { return }
+        if let url = Bundle.main.url(forResource:"AppIcon",withExtension:"icns"),
+           let image = NSImage(contentsOf:url) {
+            NSApp.applicationIconImage = image
+        }
+        if let window {
+            NSApp.activate(ignoringOtherApps:true)
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.apply(UserDefaults.standard.bool(forKey:"showInDock"))
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication) -> Bool { false }
+}
+
 struct Mechadendrite: App {
+    @NSApplicationDelegateAdaptor(DockPolicy.self) private var dockPolicy
     @ObservedObject private var model = Inspector.shared
     var body: some Scene {
         Window("Mechadendrite", id:"main") { Editor() }.windowResizability(.contentSize)
@@ -43,6 +65,7 @@ struct Mechadendrite: App {
     }
 }
 struct Editor: View {
+    @AppStorage("showInDock") private var showInDock = false
     var settings: Settings { inspector.settings }
     var mouse: Bool { inspector.mouse }
     @ObservedObject private var inspector = Inspector.shared
@@ -54,7 +77,7 @@ struct Editor: View {
                 Spacer()
                 Text(inspector.enabled ? "Aktiv" : "Pausiert").font(.headline)
                     .foregroundStyle(inspector.enabled ? Color.teal : Color.orange)
-                Text("0.3.0").font(.caption).foregroundStyle(.secondary)
+                Text("0.3.1").font(.caption).foregroundStyle(.secondary)
             }
             Picker("Profil", selection:$inspector.mouse) {
                 Text("Magic Mouse").tag(true)
@@ -94,6 +117,8 @@ struct Editor: View {
                     NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
                 }
             }
+            Toggle("Im Dock anzeigen",isOn:$showInDock).toggleStyle(.switch)
+                .onChange(of:showInDock) { _, visible in DockPolicy.apply(visible) }
             LoginControl(login:inspector.login)
             Text("Fenster schließen · Die App bleibt über die Menüleiste erreichbar.").font(.caption).foregroundStyle(.secondary)
         }.padding(26).frame(width:530).tint(.teal)
